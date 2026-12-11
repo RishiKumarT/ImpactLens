@@ -19,8 +19,53 @@ In a system with many interconnected services, shared dependencies and indirect 
 
 React, Vite, Tailwind CSS, React Flow, React Router, Axios and Lucide React for the client. Node.js, Express, JavaScript ES modules, Mongoose, MongoDB and Zod for the server, with dotenv and CORS for configuration. Vitest and Supertest will cover graph and API behavior, with Postman for manual API verification.
 
-## Development status
+## Architecture
 
-The project is at M01, repository and project documentation setup. The roadmap tracks ten milestones and five Code0 reviews. The assessment MVP is scoped for local single-user use. Authentication and public deployment are outside the MVP.
+```mermaid
+flowchart LR
+    UI[React and Tailwind] -->|GET /api/health| API[Express]
+    API --> Driver[Mongoose connection]
+    Driver -->|ping| DB[(MongoDB)]
+```
 
-The README will grow with the implementation, including the final architecture and database design, algorithm explanation, setup and API reference, test and demonstration instructions, screenshots, verified Code0 activities and known limitations.
+The API starts after a successful database connection and ping. Express application creation sits apart from the startup code so Supertest can exercise the HTTP contract without connecting to MongoDB. The final model for projects, components and dependencies is pending C0-01.
+
+## Run locally
+
+Use Node.js 22.12 or later, npm and a running MongoDB instance. The server template defaults to local MongoDB. To use Atlas, put its connection string in `server/.env` and keep that file private.
+
+From the repository root, set up the server in one PowerShell terminal.
+
+```powershell
+Set-Location server
+npm ci
+Copy-Item .env.example .env
+npm run dev
+```
+
+Set up the client in a second terminal.
+
+```powershell
+Set-Location client
+npm ci
+Copy-Item .env.example .env
+npm run dev
+```
+
+Copy the templates on the first run. Keep existing `.env` files when rerunning. Open the client at `http://127.0.0.1:5173`. It calls the API given by `VITE_API_URL`, which defaults to `http://127.0.0.1:3000`. Set `CLIENT_ORIGIN` on the server to the client origin if you change it. Vite embeds `VITE_` settings in the client bundle, so keep secrets in server configuration.
+
+## API and verification
+
+`GET /api/health` returns `200` with `{"status":"ok","mongodb":"connected"}` after a database ping. If the running API cannot reach the database, it returns `503` with `{"status":"unavailable","mongodb":"disconnected"}`. The client shows the result and lets you retry.
+
+Run these checks from the repository root.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:3000/api/health
+npm --prefix server test
+npm --prefix client run build
+```
+
+## Development status and limitations
+
+M02 provides the MERN foundation and a connection status screen. Project editing, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use. Code0 evidence will be added after the corresponding activities and independent checks take place.
