@@ -54,7 +54,7 @@ export default function ProjectsPage() {
   return (
     <>
       <header className="page-heading">
-        <div><h1>Projects</h1><p>Model software architectures, map dependencies and prepare for change.</p></div>
+        <div><h1>Projects</h1><p>Map which components depend on each other and see what a change could affect.</p></div>
         {newProject}
       </header>
       <SuccessNotice message={notice} />
@@ -64,7 +64,7 @@ export default function ProjectsPage() {
         <ProjectMetrics projects={projects} />
         <section className="panel" aria-labelledby="project-list-title" aria-busy={loading}>
           <div className="panel-heading">
-            <div><h2 id="project-list-title">Architecture projects</h2><p>Open a project to manage its components and dependencies.</p></div>
+            <div><h2 id="project-list-title">Architecture projects</h2><p>Select a project name to open its architecture map.</p></div>
             {projects.length > 0 && <SearchField label="Search projects" icon={Search} value={search} onChange={setSearch} />}
           </div>
           {projects.length === 0 ? <EmptyState icon={FolderKanban} title="Create your first architecture" action={newProject}>

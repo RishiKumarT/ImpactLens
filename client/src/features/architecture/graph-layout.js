@@ -70,8 +70,10 @@ export function movedNodeIds(original, positioned) {
   }).map(({ id }) => id));
 }
 
-export function reciprocalCurve(sourceX, sourceY, targetX, targetY, lane) {
+export function reciprocalCurve(sourceX, sourceY, targetX, targetY, lane, { source = 0, target = 0 } = {}, clearance = 25) {
   const side = lane < 0 ? Math.min(sourceX, targetX) : Math.max(sourceX, targetX);
-  const x = side + lane * (NODE_WIDTH / 2 + 25);
-  return `M ${sourceX} ${sourceY} C ${sourceX} ${sourceY + 22} ${x} ${sourceY + 26} ${x} ${sourceY + 14} L ${x} ${targetY - 14} C ${x} ${targetY - 26} ${targetX} ${targetY - 22} ${targetX} ${targetY}`;
+  const x = side + lane * (NODE_WIDTH / 2 + clearance);
+  const startX = sourceX + source;
+  const endX = targetX + target;
+  return `M ${startX} ${sourceY} C ${startX} ${sourceY + 22} ${x} ${sourceY + 26} ${x} ${sourceY + 14} L ${x} ${targetY - 14} C ${x} ${targetY - 26} ${endX} ${targetY - 22} ${endX} ${targetY}`;
 }

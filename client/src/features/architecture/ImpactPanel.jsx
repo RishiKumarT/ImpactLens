@@ -25,7 +25,7 @@ function ImpactReport({ report, graph, focus, choosePath, pathId, activePath, cl
     <div className="impact-blast">
       <span>Potential blast radius</span>
       <strong>{formatBlastRadius(report.blastRadiusPercentage)}</strong>
-      <span>{totalImpactedCount} of {report.totalComponentCount - 1} other components potentially affected.</span>
+      <span>{totalImpactedCount} of {report.totalComponentCount - 1} other components could be affected.</span>
       <p>Based on modeled dependencies. Runtime failure requires separate evidence.</p>
     </div>
     <dl className="impact-metrics" aria-label="Impact counts">
@@ -38,7 +38,7 @@ function ImpactReport({ report, graph, focus, choosePath, pathId, activePath, cl
     {report.impactPaths.length > 0 && <section className="impact-path" aria-label="Representative shortest path">
       <label htmlFor="impact-path-target">Representative shortest path</label>
       <select id="impact-path-target" value={pathId} onChange={(event) => choosePath(event.target.value)}>
-        <option value="">Select an impacted component</option>
+        <option value="">Choose a destination to trace</option>
         {report.impactPaths.map(({ componentId }) => <option key={componentId} value={componentId}>{name(componentId) ?? 'Unavailable component'}</option>)}
       </select>
       {path && (activePath ? <>
@@ -69,6 +69,7 @@ function CycleGroups({ state, active, onChoose, graph, refreshProject }) {
     </ErrorState>}
     {state.data && (groups.length === 0 ? <p>No circular dependencies detected.</p> : <>
       <p className="cycle-warning"><TriangleAlert size={15} aria-hidden="true" />{groups.length} cyclic {groups.length === 1 ? 'group' : 'groups'} in this project</p>
+      <p>Focus a group to highlight its members and internal dependencies.</p>
       <ul>
         {groups.map((group, i) => <li key={group[0]}>
           <button type="button" className="cycle-group-button" aria-pressed={active === i} onClick={() => onChoose(i)}>
@@ -97,7 +98,7 @@ export default function ImpactPanel({ graph, component, onSelect, impact, cycles
           {[...graph.components.values()].map((record) => <option key={record._id} value={record._id}>{record.name}</option>)}
         </select>
       </div>
-      {!component && !blocked && <p className="analysis-note">Choose a component or select its node to see what could be affected by a change.</p>}
+      {!component && !blocked && <p className="analysis-note">Use the list or click a card on the map to see what a change to that component could affect.</p>}
       {component && <div className="selection-details">
         <h3>{component.name}</h3>
         <p>{componentTypes[component.type]?.label} · {criticalityLabels[component.criticality]}</p>

@@ -38,7 +38,7 @@ function DependencyEdge({ id, source, target, sourceX, sourceY, targetX, targetY
   const lane = data.reverseLane || (targetY <= sourceY ? (sourceX <= targetX ? 1 : -1) : 0);
   const startX = sourceX + data.attachment.source;
   const endX = targetX + data.attachment.target;
-  const path = lane ? reciprocalCurve(startX, sourceY, endX, targetY, lane)
+  const path = lane ? reciprocalCurve(sourceX, sourceY, targetX, targetY, lane, data.attachment, data.reverseLane ? 25 : 16)
     : routedCurve(data.route, startX, sourceY, endX, targetY)
       ?? getBezierPath({ sourceX: startX, sourceY, sourcePosition: Position.Bottom,
         targetX: endX, targetY, targetPosition: Position.Top })[0];
@@ -133,7 +133,7 @@ export default function GraphCanvas({ graph, selectedId, report, groups, path, c
       </div>
       <div className="graph-caption">
         {inspected ? <div role="status"><strong>{graph.components.get(inspected.sourceComponentId).name} depends on {graph.components.get(inspected.targetComponentId).name}</strong>
-          {inspected.description && <p>{inspected.description}</p>}</div> : <p>Impact propagates against the dependency arrows.</p>}
+          {inspected.description && <p>{inspected.description}</p>}</div> : <p>Impact follows the arrows backward to components that depend on the selection.</p>}
         {inspected ? <IconButton label="Close dependency details" icon={X} onClick={() => setEdgeId('')} />
           : <Button variant="ghost" onClick={refreshProject} disabled={refreshing}>Refresh architecture</Button>}
       </div>

@@ -32,6 +32,14 @@ test('assigns distinct lanes to reciprocal edges and preserves both endpoints', 
   assert.ok(right.startsWith('M 100 20') && right.endsWith('100 200'));
 });
 
+test('keeps a single return route beside the cards when an arrow attachment is offset', () => {
+  const path = reciprocalCurve(100, 300, 100, 100, 1, { source: 12, target: 24 }, 16);
+  assert.ok(path.startsWith('M 112 300') && path.endsWith('124 100'));
+  const laneX = 100 + NODE_WIDTH / 2 + 16;
+  assert.ok(path.includes(`L ${laneX} 86`));
+  assert.ok(laneX < 100 + NODE_WIDTH / 2 + 34);
+});
+
 test('lays out a directed chain top to bottom and keeps cycles and isolated nodes disjoint', () => {
   const chainFlow = toFlowElements(indexGraph(chain));
   const [a, b, c] = layoutGraph(chainFlow.nodes, chainFlow.edges).nodes;

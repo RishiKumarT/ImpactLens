@@ -56,6 +56,21 @@ npm run dev
 
 Copy the templates on the first run. Keep existing `.env` files when rerunning. Open the client at `http://127.0.0.1:5173`. It calls the API given by `VITE_API_URL`, which defaults to `http://127.0.0.1:3000`. Set `CLIENT_ORIGIN` on the server to the client origin if you change it. Vite embeds `VITE_` settings in the client bundle, so keep secrets in server configuration.
 
+### Load and explore the demonstration projects
+
+Start MongoDB, install both packages with `npm ci`, and configure `server/.env` and `client/.env` as above. Set `MONGODB_URI` to the database you want to populate, with permission to read and insert projects. From the repository root, run the seed before or after starting the app.
+
+```powershell
+npm --prefix server run seed
+```
+
+The command inserts complete graphs for **Commerce Platform — Demo** and **Service Mesh — Demo** and reports their IDs. Seeding is explicit. On repeat runs, the command skips recognized demos and keeps their edits. Names may be shared with other projects. The seed uses reserved project IDs and verifies ownership through the original component IDs. If a reserved ID is occupied without any matching original component IDs, it reports a conflict, leaves that project intact and exits nonzero. Each project is inserted atomically. A project created earlier in the run remains available if a later insert fails. A demo explicitly deleted through project management can be created again by running the seed.
+
+1. Start the API and the Vite client using the commands above. On **Projects**, select **Commerce Platform — Demo** to open the architecture map with 12 components and 16 dependencies.
+2. Analyze **PostgreSQL**. Expect four direct and two indirect dependents, three affected critical components, and a **54.55%** potential blast radius. Choose **Web Frontend** under **Representative shortest path** to trace PostgreSQL → Authentication Service → API Gateway → Web Frontend.
+3. Analyze **Analytics Service** to see an isolated component with **0%** potential impact.
+4. Open **Service Mesh — Demo**. Focus each of its two **Project cycle groups** to highlight the internal edges. Analyze **Service A** to see **42.86%** potential impact confined to three other components and one relevant cycle group. Analyze **Shared Database** to see **85.71%** potential impact with both cycle groups involved.
+
 ## API and verification
 
 `GET /api/health` returns `200` with `{"status":"ok","mongodb":"connected"}` after a database ping. If the running API cannot reach the database, it returns `503` with `{"status":"unavailable","mongodb":"disconnected"}`. On desktop, the sidebar shows the result and lets you retry.
@@ -153,6 +168,8 @@ The M06 verification passed 108 server tests and four client contract tests. A d
 
 The finalized M07 verification passed 112 server tests and 37 client tests, and the production build succeeded. Edge checks covered the Commerce Platform graph, canvas controls, PostgreSQL and Analytics Service impact, shortest paths, and two cycle groups in a disposable project. Intercepted responses verified that invalid reports are withheld, revisions must match, and refresh failures retain graph positions while pausing analysis. The original Commerce Platform review data was preserved.
 
+M08 verification passed 123 server tests and 39 client tests, and the production build succeeded. Seed integration tests used a disposable database. Live Edge checks opened both demos and verified impact, shortest paths, cycle focus and refresh persistence. The second local seed run skipped both demos and preserved the manually created Commerce Platform project.
+
 ## Development status and limitations
 
-M07 provides the interactive architecture map and change impact panel alongside the dashboard and management views. The assessment MVP is scoped for local single-user use.
+M08 adds the two seedable demo projects to the interactive architecture workspace. The assessment MVP is scoped for local single-user use.

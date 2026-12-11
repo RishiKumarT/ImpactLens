@@ -55,7 +55,7 @@ export default function ComponentsPanel() {
   return (
     <section className="panel" aria-labelledby="components-title">
       <div className="panel-heading"><div><h2 id="components-title">Components</h2><p>Register the services, applications and data stores in this architecture.</p></div>{add}</div>
-      {project.components.length === 0 ? <EmptyState icon={Boxes} title="Add your first component">Start with a service or data store to begin modeling the system.</EmptyState> : <>
+      {project.components.length === 0 ? <EmptyState icon={Boxes} title="Add your first component">Use Add component to name a service or data store and set its type and criticality.</EmptyState> : <>
         <div className="table-toolbar">
           <SearchField label="Search components" value={search} onChange={setSearch} icon={Search} />
           <Filter label="All types" value={type} onChange={setType} options={typeOptions} />
