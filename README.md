@@ -97,6 +97,37 @@ Example dependency body for `POST /dependencies`. Replace both example ObjectIds
 
 The API accepts reverse edges and cycles. Invalid input and self-dependencies return `400`. Resources outside the selected project or missing resources return `404`. Duplicate directed pairs, graph capacity conflicts and guarded writes whose failure can no longer be classified return `409`. Each project supports up to 200 components and 2,000 dependencies. After a graph write conflict, refresh the project before retrying.
 
+### Graph and change impact
+
+All three endpoints return `200` with their result under `data`.
+
+| Method and path relative to `/api/projects/:projectId` | `data` fields |
+| --- | --- |
+| `GET /graph` | `components` and `dependencies`, including isolated components, in stored array order. |
+| `GET /analysis/cycles` | `cyclicComponentGroups`, an array of groups of component IDs. |
+| `GET /analysis/impact/:componentId` | The impact report described below. |
+
+Component records contain string `_id`, `name`, `description`, `type`, `criticality`, `createdAt` and `updatedAt`. Dependency records contain string `_id`, `sourceComponentId`, `targetComponentId`, `description`, `createdAt` and `updatedAt`. Timestamps are ISO 8601 strings. Errors use the same envelope as project CRUD. Invalid identifiers return `400`. A missing project or a missing selected component in that project returns `404`. An inconsistent stored graph returns a generic `500`.
+
+| Impact report fields | Type and order |
+| --- | --- |
+| `selectedComponent` | Component record. |
+| `totalComponentCount`, `totalImpactedCount` | Integer counts, including isolated components in the total and excluding the selection from impact. |
+| `directDependencies` | Component records in stored edge order. |
+| `directDependents`, `indirectDependents`, `impactedComponents` | Component records in breadth-first discovery order. A component reached by a direct edge appears only in the direct classification. `impactedComponents` is the direct list followed by the indirect list. |
+| `blastRadiusPercentage` | Unrounded number. Divide the impacted count by the count of all other project components, then multiply by 100. A singleton returns zero. |
+| `impactPaths` | `{ componentId: string, path: string[] }[]` in impacted-component order. Each representative shortest path starts at the selection and ends at its dependent. |
+| `impactedCriticalComponents` | Component records with `CRITICAL` criticality in impacted-component order. |
+| `cyclicComponentGroups` | `string[][]` restricted to groups intersecting the selection or impacted set. Members and groups follow stored component order, with groups ordered by their first member. |
+
+The server reads the embedded project graph once. `A → B` means A depends on B, so breadth-first search follows reverse edges from a changed component to find dependents. Stored edge order breaks shortest-path ties. Tarjan's algorithm finds strongly connected groups along the stored edge direction. A group identifies mutually reachable components and can contain multiple cycles. The recursive implementation is bounded by the 200-component project limit.
+
+Graph construction and traversal take `O(V + E)` time. Building the complete report also takes time and space proportional to the total length of the returned paths, which can be quadratic in a long chain. Reports describe potential impact given the stored dependencies.
+
+For a manual check, create `A → B` and `B → C` with `D` disconnected. Select C. The direct list contains B, the indirect list contains A, and the report gives paths `C → B` and `C → B → A`, no cyclic groups, and `2 / 3 × 100` percent blast radius.
+
+For a diamond, create `Left → Base` before `Right → Base`, and make `Top` depend on both. Selecting Base gives `Base → Left → Top` as the representative path to Top. For a cycle, add `B → A` to the chain example. The cycle endpoint and C's impact report both show the group containing A and B. C remains outside the group.
+
 Run these checks from the repository root. The server suite requires MongoDB on `127.0.0.1:27017`. Each integration suite uses a uniquely named test database and removes it afterward.
 
 ```powershell
@@ -107,4 +138,4 @@ npm --prefix client run build
 
 ## Development status and limitations
 
-M04 provides project, component and dependency management through the API. The React client currently shows connection status. Graph editing in the client, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use.
+M05 provides project, component, dependency and graph analysis APIs. The React client currently shows connection status. The graph workspace and final demonstration are planned. The assessment MVP is scoped for local single-user use.
