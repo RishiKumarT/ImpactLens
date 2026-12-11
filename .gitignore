@@ -1,0 +1,44 @@
+# Dependencies and package manager caches
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+
+# Local environment files and shareable templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Build, Vite and test output
+dist/
+dist-ssr/
+build/
+.vite/
+.cache/
+coverage/
+.nyc_output/
+
+# Logs and runtime artifacts
+*.log
+*.log.*
+logs/
+*.pid
+*.pid.lock
+*.local
+
+# Editor and OS files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Internal development documentation
+*.md
+!/README.md
