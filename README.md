@@ -28,7 +28,7 @@ flowchart LR
     Driver -->|ping| DB[(MongoDB)]
 ```
 
-The API starts after a successful database connection and ping. Express application creation sits apart from the startup code so Supertest can exercise the HTTP contract without connecting to MongoDB. The final model for projects, components and dependencies is pending C0-01.
+The API starts after a successful database connection and ping. Express application creation sits apart from startup so Supertest can exercise it directly. Each MongoDB project document embeds its components and directed dependencies. A project deletion removes the entire document, and metadata changes update only the project name or description.
 
 ## Run locally
 
@@ -58,7 +58,17 @@ Copy the templates on the first run. Keep existing `.env` files when rerunning. 
 
 `GET /api/health` returns `200` with `{"status":"ok","mongodb":"connected"}` after a database ping. If the running API cannot reach the database, it returns `503` with `{"status":"unavailable","mongodb":"disconnected"}`. The client shows the result and lets you retry.
 
-Run these checks from the repository root.
+| Project endpoint | Result |
+| --- | --- |
+| `POST /api/projects` | `201` with the new project and empty graph arrays. Send a `name` and an optional `description`. |
+| `GET /api/projects` | `200` with project summaries and component and dependency counts. |
+| `GET /api/projects/:projectId` | `200` with the complete project document. |
+| `PATCH /api/projects/:projectId` | `200` with the updated project. Send `name`, `description` or both. |
+| `DELETE /api/projects/:projectId` | `204` with an empty body. |
+
+Project responses with a body wrap the result in `data`. Errors include an `error` object with a stable `code`, a `message` and validation `details` when applicable.
+
+Run these checks from the repository root. The server suite requires MongoDB on `127.0.0.1:27017` and writes only to a uniquely named test database that it removes afterward.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:3000/api/health
@@ -68,4 +78,4 @@ npm --prefix client run build
 
 ## Development status and limitations
 
-M02 provides the MERN foundation and a connection status screen. Project editing, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use. Code0 evidence will be added after the corresponding activities and independent checks take place.
+M03 provides the project API and embedded graph schemas. The React client currently shows connection status. Graph editing, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use.

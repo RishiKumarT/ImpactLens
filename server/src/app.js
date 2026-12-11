@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import { handleError, notFound } from './middleware/errors.js';
+import { projectRouter } from './routes/projects.js';
 
 export function createApp({ clientOrigin, pingDatabase }) {
   const app = express();
@@ -16,6 +18,10 @@ export function createApp({ clientOrigin, pingDatabase }) {
       response.status(503).json({ status: 'unavailable', mongodb: 'disconnected' });
     }
   });
+
+  app.use('/api/projects', express.json({ limit: 16 * 1024 }), projectRouter);
+  app.use(notFound);
+  app.use(handleError);
 
   return app;
 }

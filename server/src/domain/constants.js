@@ -1,0 +1,11 @@
+export const MAX_NAME_LENGTH = 100;
+export const MAX_DESCRIPTION_LENGTH = 500;
+export const MAX_COMPONENTS = 200;
+export const MAX_DEPENDENCIES = 2_000;
+
+export const COMPONENT_TYPES = Object.freeze([
+  'MICROSERVICE', 'DATABASE', 'API_GATEWAY', 'FRONTEND', 'EXTERNAL_API',
+  'MESSAGE_QUEUE', 'CACHE', 'INFRASTRUCTURE', 'OTHER',
+]);
+
+export const CRITICALITY_LEVELS = Object.freeze(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
