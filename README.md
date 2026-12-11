@@ -2,33 +2,35 @@
 
 **Software Dependency & Change Impact Analyzer**
 
-ImpactLens is a planned MERN application for developers and engineering teams. It models services, data stores and other architecture components so teams can estimate which parts of a system could be affected by an incompatible change or failure.
+ImpactLens is a MERN application for developers and engineering teams. It models services, data stores and other architecture components so teams can estimate which parts of a system could be affected by an incompatible change or failure.
 
-In a system with many interconnected services, shared dependencies and indirect callers make manual impact assessment difficult. ImpactLens will let users record relationships, explore them in an interactive graph and analyze a component before changing it.
+In a system with many interconnected services, shared dependencies and indirect callers make manual impact assessment difficult. ImpactLens lets users record those relationships and exposes an impact report through its API.
 
-## Planned MVP
+## Architecture management
 
-- Manage architecture projects, components and directed dependencies.
-- Explore a graph with automatic layout, component types and criticality, selection, zoom, pan and impact highlighting.
-- Analyze direct dependencies, direct and indirect dependents, shortest propagation paths, critical impact, blast radius and relevant circular dependencies.
-- See dashboard statistics derived from saved project data. Use repeatable sample data to explore disconnected components, shared dependencies and cycles.
+- Create, search, edit and delete projects. The dashboard shows project, component and dependency totals from the API.
+- Open a project to view its architecture summary, register components, set types and criticality, filter the inventory and manage directed dependencies.
+- Component deletion removes its incoming and outgoing edges. The workspace updates its counts and both lists from the saved project.
+- The graph endpoints provide impact, propagation paths, blast radius and cyclic groups. The interactive graph and impact views are planned for M07.
 
 `Order Service → Payment Service` means Order Service depends on Payment Service. To estimate the impact of a Payment Service change, ImpactLens follows incoming dependency edges to Order Service and then to its dependents. The resulting report describes potential impact from the modeled relationships. Confirming a runtime failure requires runtime evidence.
 
-## Planned stack
+## Stack
 
-React, Vite, Tailwind CSS, React Flow, React Router, Axios and Lucide React for the client. Node.js, Express, JavaScript ES modules, Mongoose, MongoDB and Zod for the server, with dotenv and CORS for configuration. Vitest and Supertest will cover graph and API behavior, with Postman for manual API verification.
+React, Vite, Tailwind CSS, React Router, Axios and Lucide React power the client. The server uses Node.js, Express, JavaScript ES modules, Mongoose, MongoDB and Zod, with dotenv and CORS for configuration. Vitest and Supertest cover graph and API behavior. Client contract tests use Node’s built-in test runner.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[React and Tailwind] -->|GET /api/health| API[Express]
-    API --> Driver[Mongoose connection]
-    Driver -->|ping| DB[(MongoDB)]
+    UI[React workspace] -->|Axios JSON requests| API[Express routes]
+    API --> Services[Project and graph services]
+    Services --> Driver[Mongoose]
+    Driver --> DB[(MongoDB)]
+    Services --> Analysis[Graph engine]
 ```
 
-The API starts after a successful database connection and ping. Express application creation sits apart from startup so Supertest can exercise it directly. Each MongoDB project document embeds its components and directed dependencies. A project deletion removes the entire document, and metadata changes update only the project name or description.
+The API starts after a successful database connection and ping. Express application creation sits apart from startup so Supertest can exercise it directly. Each MongoDB project document embeds its components and directed dependencies. A project deletion removes the entire document, and metadata changes update only the project name or description. The client uses project summaries on the dashboard and one full project read for all workspace tabs. After a confirmed graph mutation, it refreshes the workspace snapshot.
 
 ## Run locally
 
@@ -56,7 +58,7 @@ Copy the templates on the first run. Keep existing `.env` files when rerunning. 
 
 ## API and verification
 
-`GET /api/health` returns `200` with `{"status":"ok","mongodb":"connected"}` after a database ping. If the running API cannot reach the database, it returns `503` with `{"status":"unavailable","mongodb":"disconnected"}`. The client shows the result and lets you retry.
+`GET /api/health` returns `200` with `{"status":"ok","mongodb":"connected"}` after a database ping. If the running API cannot reach the database, it returns `503` with `{"status":"unavailable","mongodb":"disconnected"}`. On desktop, the sidebar shows the result and lets you retry.
 
 | Project endpoint | Result |
 | --- | --- |
@@ -133,9 +135,12 @@ Run these checks from the repository root. The server suite requires MongoDB on 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:3000/api/health
 npm --prefix server test
+npm --prefix client test
 npm --prefix client run build
 ```
 
+The M06 verification passed 108 server tests and four client contract tests. A disposable MongoDB database was used for the Edge walkthrough, which checked project and component CRUD, dependency creation and deletion, duplicate handling, refresh persistence and incident-edge cleanup. The desktop and mobile walkthrough also checked routing, request recovery and keyboard dialog dismissal.
+
 ## Development status and limitations
 
-M05 provides project, component, dependency and graph analysis APIs. The React client currently shows connection status. The graph workspace and final demonstration are planned. The assessment MVP is scoped for local single-user use.
+M06 provides a browser dashboard and project workspaces for architecture management. The architecture tab links to the component and dependency editors and reserves the interactive map area for M07. The assessment MVP is scoped for local single-user use.
