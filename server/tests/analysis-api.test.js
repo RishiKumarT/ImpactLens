@@ -9,6 +9,7 @@ const dbName = `impactlens_test_analysis_${randomUUID().replaceAll('-', '')}`;
 const api = request(createApp({ clientOrigin: 'http://127.0.0.1:5173', pingDatabase: async () => {} }));
 const projectUrl = (id) => `/api/projects/${id}`;
 const ids = (components) => components.map(({ _id }) => _id);
+const revision = () => expect.stringMatching(/^[0-9a-f]{64}$/);
 
 beforeAll(async () => {
   await mongoose.connect('mongodb://127.0.0.1:27017', { dbName, serverSelectionTimeoutMS: 5000 });
@@ -47,7 +48,8 @@ describe('graph and analysis endpoints', () => {
       const { body } = await api.get(`${projectUrl(project.id)}/graph`).expect(200);
       expect(read).toHaveBeenCalledTimes(1);
       expect(read).toHaveBeenCalledWith(project.id, { components: 1, dependencies: 1 });
-      expect(Object.keys(body.data)).toEqual(['components', 'dependencies']);
+      expect(Object.keys(body.data)).toEqual(['components', 'dependencies', 'graphRevision']);
+      expect(body.data.graphRevision).toEqual(revision());
       expect(ids(body.data.components)).toEqual([a.id, b.id, c.id]);
       expect(body.data.components[0]).toMatchObject({ name: 'A', type: 'MICROSERVICE', criticality: 'CRITICAL' });
       expect(body.data.dependencies).toMatchObject([{
@@ -62,8 +64,9 @@ describe('graph and analysis endpoints', () => {
   it('retrieves empty arrays for an empty project and rejects unknown impact selections', async () => {
     const project = await seedProject([]);
     const url = projectUrl(project.id);
-    await api.get(`${url}/graph`).expect(200, { data: { components: [], dependencies: [] } });
-    await api.get(`${url}/analysis/cycles`).expect(200, { data: { cyclicComponentGroups: [] } });
+    const graph = await api.get(`${url}/graph`).expect(200);
+    expect(graph.body.data).toEqual({ components: [], dependencies: [], graphRevision: revision() });
+    await api.get(`${url}/analysis/cycles`).expect(200, { data: { cyclicComponentGroups: [], graphRevision: graph.body.data.graphRevision } });
     const { body } = await api.get(`${url}/analysis/impact/${new Types.ObjectId()}`).expect(404);
     expect(body.error.code).toBe('COMPONENT_NOT_FOUND');
   });
@@ -88,6 +91,7 @@ describe('graph and analysis endpoints', () => {
         impactPaths: [{ componentId: b.id, path: [c.id, b.id] }, { componentId: a.id, path: [c.id, b.id, a.id] }],
         impactedCriticalComponents: [expect.objectContaining({ _id: a.id, criticality: 'CRITICAL' })],
         cyclicComponentGroups: [],
+        graphRevision: revision(),
       });
     } finally {
       read.mockRestore();
@@ -104,6 +108,30 @@ describe('graph and analysis endpoints', () => {
     expect(ids(body.data.indirectDependents)).toEqual([top.id]);
     expect(body.data.impactPaths.at(-1)).toEqual({ componentId: top.id, path: [base.id, right.id, top.id] });
     expect(body.data.blastRadiusPercentage).toBe(100);
+
+    const dependencies = project.toObject().dependencies;
+    await Project.collection.updateOne({ _id: project._id }, { $set: {
+      dependencies: [dependencies[0], dependencies[3], dependencies[2], dependencies[1]],
+    } });
+    const reordered = await api.get(`${projectUrl(project.id)}/analysis/impact/${base.id}`).expect(200);
+    expect(reordered.body.data.impactPaths.at(-1)).toEqual({ componentId: top.id, path: [base.id, left.id, top.id] });
+    expect(reordered.body.data.graphRevision).not.toBe(body.data.graphRevision);
+  });
+
+  it('returns the same revision from each endpoint and repeats it on unchanged reads', async () => {
+    const project = await seedProject(['A', 'B'], [['A', 'B'], ['B', 'A']]);
+    const url = projectUrl(project.id);
+    const read = vi.spyOn(Project, 'findById');
+    try {
+      const results = await Promise.all(['/graph', '/analysis/cycles', `/analysis/impact/${project.components[0].id}`, '/graph']
+        .map((suffix) => api.get(`${url}${suffix}`).expect(200)));
+      const revisions = results.map(({ body }) => body.data.graphRevision);
+      expect(revisions[0]).toEqual(revision());
+      expect(new Set(revisions).size).toBe(1);
+      expect(read).toHaveBeenCalledTimes(4);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it('reports all cycle groups on the cycle endpoint and only relevant groups on impact', async () => {
@@ -112,7 +140,8 @@ describe('graph and analysis endpoints', () => {
     ]);
     const [a, b, c, d, e] = project.components;
     const url = projectUrl(project.id);
-    await api.get(`${url}/analysis/cycles`).expect(200, { data: { cyclicComponentGroups: [[a.id, b.id], [d.id, e.id]] } });
+    const cycles = await api.get(`${url}/analysis/cycles`).expect(200);
+    expect(cycles.body.data).toEqual({ cyclicComponentGroups: [[a.id, b.id], [d.id, e.id]], graphRevision: revision() });
     const { body } = await api.get(`${url}/analysis/impact/${c.id}`).expect(200);
     expect(body.data.cyclicComponentGroups).toEqual([[a.id, b.id]]);
     expect(ids(body.data.impactedComponents)).toEqual([b.id, a.id]);
@@ -163,7 +192,9 @@ describe('graph and analysis endpoints', () => {
     expect(ids(before.body.data.impactedComponents)).toEqual([b.id, a.id, d.id]);
     expect(before.body.data.cyclicComponentGroups).toEqual([[b.id, c.id]]);
     await api.delete(`${url}/components/${b.id}`).expect(204);
-    await api.get(`${url}/analysis/cycles`).expect(200, { data: { cyclicComponentGroups: [] } });
+    const cycles = await api.get(`${url}/analysis/cycles`).expect(200);
+    expect(cycles.body.data).toEqual({ cyclicComponentGroups: [], graphRevision: revision() });
+    expect(cycles.body.data.graphRevision).not.toBe(before.body.data.graphRevision);
     const after = await api.get(`${url}/analysis/impact/${c.id}`).expect(200);
     expect(after.body.data).toMatchObject({
       totalComponentCount: 3, totalImpactedCount: 0, blastRadiusPercentage: 0,

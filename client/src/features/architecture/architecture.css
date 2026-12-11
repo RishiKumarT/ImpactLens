@@ -1,0 +1,124 @@
+.graph-workspace {
+  --graph-height: clamp(555px, calc(100dvh - 273px), 800px);
+  --graph-selection: #818cf8;
+  --graph-cycle: #d19cde;
+  --graph-path: #67e8f9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(278px, 30%);
+  align-items: start;
+  gap: 12px;
+}
+
+.graph-toolbar, .impact-panel-header {
+  min-height: 52px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+}
+.graph-toolbar h2, .impact-panel-header h2 { font-size: 15px; font-weight: 650; }
+.graph-tools { display: flex; gap: 3px; align-items: center; }
+.graph-tools .button { min-height: 32px; }
+.graph-viewport { height: var(--graph-height); min-width: 0; background: #0c0c10; }
+.graph-viewport .react-flow { background: #0c0c10; }
+.graph-viewport .react-flow__edge:is(:hover, :focus-visible) .react-flow__edge-path { filter: brightness(1.5); }
+.graph-viewport .react-flow__node:focus-visible .architecture-node { outline: 2px solid var(--text); outline-offset: 4px; }
+.graph-viewport .react-flow__attribution { background: var(--surface); }
+.graph-viewport .react-flow__attribution a { color: var(--secondary); }
+.architecture-node {
+  width: 100%; height: 100%; padding: 7px 9px 6px;
+  border: 1px solid #4a4a57; border-radius: 8px;
+  background: #18181f; color: var(--text);
+  display: grid; grid-template-rows: 34px 15px 15px; gap: 3px;
+}
+.architecture-node:hover { background: #20202a; }
+.architecture-node[data-impact='selected'] { border: 2px solid var(--graph-selection); background: #20203b; }
+.architecture-node[data-impact='direct'] { border: 2px solid var(--direct-impact); }
+.architecture-node[data-impact='indirect'] { border: 2px solid var(--indirect-impact); }
+.architecture-node[data-path='true'] { outline: 1px solid var(--graph-path); outline-offset: 2px; }
+.architecture-node[data-cycle-focused='true'] { outline: 2px dashed var(--graph-cycle); outline-offset: 3px; }
+.architecture-node[data-cyclic='true']:not([data-cycle-focused='true']):not([data-path='true']) { box-shadow: inset 0 -2px #a967b8; }
+.architecture-node .react-flow__handle { opacity: 0; pointer-events: none; }
+.architecture-node-heading { display: flex; gap: 7px; align-items: center; min-width: 0; }
+.architecture-node-heading > span { color: var(--accent-text); flex: none; display: grid; place-items: center; width: 25px; height: 25px; background: #282840; border-radius: 5px; }
+.architecture-node-heading strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 650; line-height: 1.15; overflow-wrap: anywhere; }
+.architecture-node-meta, .architecture-node-status { display: flex; align-items: center; gap: 5px; font-size: 10px; line-height: 1; white-space: nowrap; }
+.architecture-node-meta { color: #bcbcc8; justify-content: space-between; }
+.node-criticality { display: inline-flex; gap: 4px; align-items: center; }
+.node-criticality i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.node-criticality-critical i { background: var(--critical); }
+.node-criticality-high i { background: var(--warning); }
+.node-criticality-medium i { background: var(--accent-text); }
+.architecture-node-status { color: var(--accent-text); }
+[data-impact='direct'] .architecture-node-status { color: var(--direct-impact); }
+[data-impact='indirect'] .architecture-node-status { color: var(--indirect-impact); }
+.architecture-node-status .cycle-text { color: var(--graph-cycle); }
+.architecture-node-status .path-text { color: var(--graph-path); }
+.graph-legend { display: flex; flex-wrap: wrap; gap: 7px 12px; padding: 9px 12px; color: var(--secondary); font-size: 11px; border-bottom: 1px solid var(--border); }
+.graph-legend li { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.graph-legend i { display: inline-block; width: 9px; height: 9px; border: 2px solid; border-radius: 2px; }
+.graph-legend .legend-selected { color: var(--graph-selection); }
+.graph-legend .legend-direct { color: var(--direct-impact); }
+.graph-legend .legend-indirect { color: var(--indirect-impact); }
+.graph-legend .legend-cycle { color: var(--graph-cycle); border-style: dashed; }
+.graph-legend .legend-path { color: var(--graph-path); height: 0; border-width: 1px; }
+.graph-legend .legend-direction { color: var(--text); }
+.graph-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; min-height: 43px; padding: 3px 10px 3px 12px; border-top: 1px solid var(--border); color: var(--secondary); font-size: 12px; }
+.graph-caption strong { color: var(--text); }
+.graph-caption div { overflow-wrap: anywhere; }
+
+.impact-panel { display: flex; flex-direction: column; max-height: calc(var(--graph-height) + 135px); }
+.impact-panel-header .button { min-height: 31px; }
+.impact-panel-scroll { overflow: auto; padding: 12px; display: grid; gap: 10px; }
+.impact-panel-scroll .loading-state { min-height: 84px; }
+.impact-panel-scroll .notice { margin: 0; }
+.analysis-picker, .impact-path { display: grid; gap: 6px; }
+.analysis-picker label, .impact-path label { font-size: 12px; font-weight: 650; }
+.impact-panel select { min-width: 0; width: 100%; min-height: 36px; border: 1px solid var(--strong); border-radius: 6px; background: var(--bg); color: var(--text); padding: 6px 8px; font-size: 13px; }
+.analysis-note, .selection-details p, .impact-path p, .project-cycles p { color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+.selection-details h3 { font-weight: 650; overflow-wrap: anywhere; }
+.selection-details p { margin-top: 3px; }
+.selection-details .button { padding: 0; min-height: 28px; }
+.impact-blast { padding: 10px; background: var(--elevated); border: 1px solid var(--border); border-radius: 7px; display: grid; gap: 3px; }
+.impact-blast span { font-size: 12px; }
+.impact-blast strong { font-size: 27px; line-height: 1.12; font-variant-numeric: tabular-nums; }
+.impact-blast p { font-size: 11px; color: var(--secondary); }
+.impact-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--border); padding: 7px 0; }
+.impact-metrics div { padding-inline: 5px; }
+.impact-metrics dt { color: var(--secondary); font-size: 11px; }
+.impact-metrics dd { font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.impact-details, .project-cycles { border-top: 1px solid var(--border); }
+.impact-details summary { padding-block: 5px; font-size: 12px; cursor: pointer; font-weight: 600; }
+.impact-details summary span { float: right; color: var(--secondary); }
+.impact-details p, .impact-component-link small, .cycle-group-button small { color: var(--secondary); font-size: 11px; }
+.impact-component-link, .cycle-group-button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px; text-align: left; border-radius: 6px; padding: 5px 6px; min-height: 34px; }
+.impact-component-link:hover, .cycle-group-button:hover, .cycle-group-button[aria-pressed='true'] { background: var(--hover); }
+.impact-component-link :is(strong,small), .cycle-group-button :is(strong,small) { display: block; overflow-wrap: anywhere; }
+.impact-component-link strong, .cycle-group-button strong { font-size: 12px; }
+.impact-component-link svg, .cycle-group-button svg { flex: none; color: var(--accent-text); }
+.path-steps { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--graph-path); }
+.path-steps li { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow-wrap: anywhere; font-size: 12px; }
+.path-steps svg { flex: none; }
+.impact-path .button { justify-self: start; min-height: 28px; }
+.analysis-cycle-relevant, .project-cycles { font-size: 12px; }
+.analysis-cycle-relevant { color: var(--graph-cycle); overflow-wrap: anywhere; }
+.project-cycles { display: grid; gap: 5px; padding-top: 7px; }
+.project-cycles h3, .project-cycles .cycle-warning { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+.project-cycles .cycle-warning { color: var(--graph-cycle); }
+
+@media (max-width: 1000px) {
+  .graph-workspace { grid-template-columns: minmax(0, 1fr); --graph-height: clamp(460px, 60dvh, 680px); }
+  .impact-panel { max-height: none; }
+  .impact-panel-scroll { overflow: visible; }
+}
+
+@media (max-width: 480px) {
+  .graph-workspace { --graph-height: 420px; }
+  .graph-toolbar, .graph-caption { padding-inline: 9px; }
+  .graph-tools { width: 100%; }
+  .graph-tools .icon-button { min-height: 40px; }
+  .impact-panel select { font-size: 16px; }
+}

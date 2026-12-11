@@ -11,13 +11,13 @@ In a system with many interconnected services, shared dependencies and indirect 
 - Create, search, edit and delete projects. The dashboard shows project, component and dependency totals from the API.
 - Open a project to view its architecture summary, register components, set types and criticality, filter the inventory and manage directed dependencies.
 - Component deletion removes its incoming and outgoing edges. The workspace updates its counts and both lists from the saved project.
-- The graph endpoints provide impact, propagation paths, blast radius and cyclic groups. The interactive graph and impact views are planned for M07.
+- The Architecture tab shows an interactive dependency map and asks the backend for change impact, shortest propagation paths, blast radius and cyclic groups.
 
 `Order Service → Payment Service` means Order Service depends on Payment Service. To estimate the impact of a Payment Service change, ImpactLens follows incoming dependency edges to Order Service and then to its dependents. The resulting report describes potential impact from the modeled relationships. Confirming a runtime failure requires runtime evidence.
 
 ## Stack
 
-React, Vite, Tailwind CSS, React Router, Axios and Lucide React power the client. The server uses Node.js, Express, JavaScript ES modules, Mongoose, MongoDB and Zod, with dotenv and CORS for configuration. Vitest and Supertest cover graph and API behavior. Client contract tests use Node’s built-in test runner.
+React, Vite, Tailwind CSS, React Router, Axios and Lucide React power the client. React Flow renders the graph and Dagre computes its initial layout. The server uses Node.js, Express, JavaScript ES modules, Mongoose, MongoDB and Zod, with dotenv and CORS for configuration. Vitest and Supertest cover graph and API behavior. Client contract and visualization tests use Node’s built-in test runner.
 
 ## Architecture
 
@@ -101,6 +101,14 @@ The API accepts reverse edges and cycles. Invalid input and self-dependencies re
 
 ### Graph and change impact
 
+Open the **Architecture** tab to explore the top-to-bottom layout. Pan, zoom, fit the whole graph or drag nodes to rearrange the view. **Reset layout** restores Dagre's positions. Refreshing the same topology keeps dragged positions in the current canvas session. Changing topology or reopening the canvas restores the automatic layout. Use the Components and Dependencies tabs to change the saved architecture.
+
+Select a node or use **Analyze component**. The selected node is labeled and outlined in indigo. Direct and indirect impact also use labels, with orange and yellow borders respectively. Criticality stays visible independently. The panel shows affected counts, immediate dependencies, critical impacted components and potential blast radius. Focus buttons adjust the viewport and keep the original analysis selection.
+
+Stored arrows show dependency direction. `A → B` means A depends on B. Impact propagates in reverse. Choosing a representative shortest path highlights its nodes and the corresponding stored edges in cyan. The arrowheads keep their dependency direction. Cycle groups use dashed purple edges, and the project cycle list can focus a group. Each group contains mutually reachable components and may contain multiple overlapping cycles. The impact report shows only groups relevant to the selection.
+
+The graph, cycles and impact endpoints each include a `graphRevision`, a deterministic lowercase SHA-256 fingerprint of the ordered graph fields used for that response. The client validates the results and displays cycle and impact data only for the displayed revision. Separate reads can still see different revisions. A matching fingerprint detects snapshot agreement for the hashed fields, and the graph may change again after a read. During refresh, the last graph stays visible with analysis paused. A failed refresh labels the retained graph as stale and offers recovery. Impact reports show potential structural impact, and the server remains the source of the calculation.
+
 All three endpoints return `200` with their result under `data`.
 
 | Method and path relative to `/api/projects/:projectId` | `data` fields |
@@ -108,6 +116,8 @@ All three endpoints return `200` with their result under `data`.
 | `GET /graph` | `components` and `dependencies`, including isolated components, in stored array order. |
 | `GET /analysis/cycles` | `cyclicComponentGroups`, an array of groups of component IDs. |
 | `GET /analysis/impact/:componentId` | The impact report described below. |
+
+Every `data` object above includes `graphRevision` as a 64-character string. Existing fields remain available in the same envelope.
 
 Component records contain string `_id`, `name`, `description`, `type`, `criticality`, `createdAt` and `updatedAt`. Dependency records contain string `_id`, `sourceComponentId`, `targetComponentId`, `description`, `createdAt` and `updatedAt`. Timestamps are ISO 8601 strings. Errors use the same envelope as project CRUD. Invalid identifiers return `400`. A missing project or a missing selected component in that project returns `404`. An inconsistent stored graph returns a generic `500`.
 
@@ -141,6 +151,8 @@ npm --prefix client run build
 
 The M06 verification passed 108 server tests and four client contract tests. A disposable MongoDB database was used for the Edge walkthrough, which checked project and component CRUD, dependency creation and deletion, duplicate handling, refresh persistence and incident-edge cleanup. The desktop and mobile walkthrough also checked routing, request recovery and keyboard dialog dismissal.
 
+The finalized M07 verification passed 112 server tests and 37 client tests, and the production build succeeded. Edge checks covered the Commerce Platform graph, canvas controls, PostgreSQL and Analytics Service impact, shortest paths, and two cycle groups in a disposable project. Intercepted responses verified that invalid reports are withheld, revisions must match, and refresh failures retain graph positions while pausing analysis. The original Commerce Platform review data was preserved.
+
 ## Development status and limitations
 
-M06 provides a browser dashboard and project workspaces for architecture management. The architecture tab links to the component and dependency editors and reserves the interactive map area for M07. The assessment MVP is scoped for local single-user use.
+M07 provides the interactive architecture map and change impact panel alongside the dashboard and management views. The assessment MVP is scoped for local single-user use.

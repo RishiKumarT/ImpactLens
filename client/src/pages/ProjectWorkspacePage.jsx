@@ -1,6 +1,6 @@
 import { Boxes, GitBranch, LayoutGrid, Waypoints } from 'lucide-react';
 import { useCallback, useState } from 'react';
-import { Link, NavLink, Outlet, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router';
 import { getProject } from '../api/projects.js';
 import { ErrorState, LoadingState, SuccessNotice } from '../components/ui.jsx';
 import { useResource } from '../hooks/useResource.js';
@@ -9,6 +9,8 @@ function ProjectWorkspace({ projectId }) {
   const load = useCallback((signal) => getProject(projectId, signal), [projectId]);
   const { data: project, error, loading, refresh } = useResource(load);
   const [notice, setNotice] = useState('');
+  const [analysisSelection, setSelectedComponentId] = useState('');
+  const architectureRoute = useMatch('/projects/:projectId');
 
   async function mutate(operation, message) {
     await operation();
@@ -46,8 +48,13 @@ function ProjectWorkspace({ projectId }) {
         <NavLink to="dependencies"><GitBranch size={16} aria-hidden="true" />Dependencies</NavLink>
       </nav>
       <SuccessNotice message={notice} />
-      {error && <ErrorState message={error.message} retry={refresh} />}
-      <Outlet context={{ project, locked: loading || Boolean(error), mutate, handleMutationError }} />
+      {error && !architectureRoute && <ErrorState message={error.message} retry={refresh} />}
+      <Outlet context={{
+        project, locked: loading || Boolean(error), mutate, handleMutationError, refreshProject: refresh,
+        projectLoading: loading, projectError: error,
+        selectedComponentId: project.components.some((component) => component._id === analysisSelection) ? analysisSelection : '',
+        setSelectedComponentId,
+      }} />
     </>
   );
 }
