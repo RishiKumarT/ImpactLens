@@ -136,15 +136,20 @@ describe('graph and analysis endpoints', () => {
 
   it('reports all cycle groups on the cycle endpoint and only relevant groups on impact', async () => {
     const project = await seedProject(['A', 'B', 'C', 'D', 'E'], [
-      ['A', 'B'], ['B', 'A'], ['B', 'C'], ['D', 'E'], ['E', 'D'],
+      ['A', 'B'], ['B', 'A'], ['C', 'D'], ['D', 'C'], ['B', 'C'], ['A', 'E'],
     ]);
     const [a, b, c, d, e] = project.components;
     const url = projectUrl(project.id);
     const cycles = await api.get(`${url}/analysis/cycles`).expect(200);
-    expect(cycles.body.data).toEqual({ cyclicComponentGroups: [[a.id, b.id], [d.id, e.id]], graphRevision: revision() });
-    const { body } = await api.get(`${url}/analysis/impact/${c.id}`).expect(200);
+    const groups = [[a.id, b.id], [c.id, d.id]];
+    expect(cycles.body.data).toEqual({ cyclicComponentGroups: groups, graphRevision: revision() });
+    const { body } = await api.get(`${url}/analysis/impact/${e.id}`).expect(200);
     expect(body.data.cyclicComponentGroups).toEqual([[a.id, b.id]]);
-    expect(ids(body.data.impactedComponents)).toEqual([b.id, a.id]);
+    expect(ids(body.data.impactedComponents)).toEqual([a.id, b.id]);
+    const downstream = await api.get(`${url}/analysis/impact/${c.id}`).expect(200);
+    expect(downstream.body.data.cyclicComponentGroups).toEqual(groups);
+    expect(ids(downstream.body.data.impactedComponents)).toEqual([d.id, b.id, a.id]);
+    expect(downstream.body.data.graphRevision).toBe(cycles.body.data.graphRevision);
   });
 
   it('returns scoped 404s for missing projects and for a selection from another project', async () => {

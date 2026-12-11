@@ -9,6 +9,35 @@ const edge = (sourceComponentId, targetComponentId) => ({ sourceComponentId, tar
 const graphOf = (ids, pairs) => buildGraph(ids.map(node), pairs.map(([source, target]) => edge(source, target)));
 const ids = (components) => components.map(({ _id }) => _id);
 
+it('analyzes a 200-component, 2000-dependency strongly connected ring', () => {
+  const components = Array.from({ length: 200 }, (_, i) => `C${i}`);
+  const pairs = components.flatMap((source, i) => Array.from({ length: 10 }, (_, step) => [source, components[(i + step + 1) % components.length]]));
+  const storedPairs = new Set(pairs.map(([from, to]) => `${from}:${to}`));
+  expect(pairs).toHaveLength(2000);
+  expect(storedPairs.size).toBe(2000);
+  const graph = graphOf(components, pairs);
+  expect(findCyclicGroups(graph)).toEqual([components]);
+  const report = analyzeImpact(graph, 'C0');
+  expect(report.cyclicComponentGroups).toEqual([components]);
+  expect(report.totalImpactedCount).toBe(199);
+  expect(report.blastRadiusPercentage).toBe(100);
+  expect(ids(report.directDependents)).toEqual(components.slice(190));
+  expect(ids(report.indirectDependents)).toHaveLength(189);
+  expect(new Set(ids(report.indirectDependents))).toEqual(new Set(components.slice(1, 190)));
+  expect(report.impactPaths).toHaveLength(199);
+  expect(new Set(report.impactPaths.map(({ componentId }) => componentId))).toEqual(new Set(components.slice(1)));
+  for (const { componentId, path } of report.impactPaths) {
+    expect(path[0]).toBe('C0');
+    expect(path.at(-1)).toBe(componentId);
+    expect(path.slice(1).every((id, i) => storedPairs.has(`${id}:${path[i]}`))).toBe(true);
+  }
+  expect(ids(report.impactedComponents)).toHaveLength(199);
+  expect(new Set(ids(report.impactedComponents))).toEqual(new Set(components.slice(1)));
+  // In reverse, C1 is 199 steps around the ring. Nineteen hops cover at most 190,
+  // while nineteen steps of 10 and one of 9 reach it in twenty hops.
+  expect(report.impactPaths.find(({ componentId }) => componentId === 'C1').path).toHaveLength(21);
+});
+
 describe('graph construction and direct relationships', () => {
   it('builds an empty graph and distinguishes an unknown selection from invalid graph data', () => {
     const graph = buildGraph([], []);

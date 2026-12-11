@@ -9,6 +9,7 @@ import { createApp } from '../src/app.js';
 import { demoFixtures } from '../src/demo/fixtures.js';
 import { buildDemoProject } from '../src/demo/seed.js';
 import { Project } from '../src/models/project.js';
+import { demoExpectations } from './fixtures/demo-expectations.js';
 
 const dbName = `impactlens_test_seed_${randomUUID().replaceAll('-', '')}`;
 const uri = `mongodb://127.0.0.1:27017/${dbName}`;
@@ -16,7 +17,37 @@ const script = fileURLToPath(new URL('../scripts/seed.js', import.meta.url));
 const runSeed = (mongoUri = uri) => promisify(execFile)(process.execPath, [script], {
   env: { ...process.env, MONGODB_URI: mongoUri }, encoding: 'utf8', timeout: 10000,
 });
-const [commerceId, meshId] = demoFixtures.map((fixture) => buildDemoProject(fixture).id);
+const [commerceId, meshId] = ['f38cba66c41cd3aa7de9e8a1', '45931f55c1e63ab6e1cf0d87'];
+const reservedIds = [commerceId, meshId];
+const api = request(createApp({ clientOrigin: 'http://127.0.0.1:5173', pingDatabase: async () => {} }));
+
+async function readAndVerifyDemos() {
+  const docs = await Promise.all(reservedIds.map((id) => Project.findById(id).lean()));
+  for (const [i, project] of docs.entries()) {
+    const fixture = demoFixtures[i];
+    const expected = demoExpectations[i];
+    const built = buildDemoProject(fixture);
+    expect(String(project._id)).toBe(reservedIds[i]);
+    expect(built.id).toBe(reservedIds[i]);
+    expect(project).toMatchObject({ name: fixture.name, description: fixture.description });
+    expect(project.components.map(({ name, type, criticality }) => [name, type, criticality].join(':'))).toEqual(expected.components);
+    expect(project.components.map(({ _id }) => String(_id))).toEqual(built.components.map(({ id }) => id));
+    expect(project.dependencies.map(({ _id }) => String(_id))).toEqual(built.dependencies.map(({ id }) => id));
+    const nameOf = new Map(project.components.map(({ name, _id }) => [String(_id), name]));
+    const pairs = project.dependencies.map(({ sourceComponentId, targetComponentId }) => [nameOf.get(String(sourceComponentId)), nameOf.get(String(targetComponentId))]);
+    expect(pairs).toEqual(expected.arrows.flatMap(({ from, to }) => to.map((target) => [from, target])));
+    const connected = new Set(pairs.flat());
+    expect(project.components.map(({ name }) => name).filter((name) => !connected.has(name))).toEqual(['Analytics Service']);
+    const { body } = await api.get(`/api/projects/${reservedIds[i]}/analysis/cycles`).expect(200);
+    expect(body.data.cyclicComponentGroups.map((group) => group.map((id) => nameOf.get(id)))).toEqual(expected.cycles);
+  }
+  return docs;
+}
+
+function withoutTimestamps({ createdAt, updatedAt, components, dependencies, ...project }) {
+  const withoutDates = ({ createdAt, updatedAt, ...record }) => record;
+  return { ...project, components: components.map(withoutDates), dependencies: dependencies.map(withoutDates) };
+}
 
 beforeAll(async () => {
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
@@ -39,8 +70,7 @@ it('inserts complete graphs once and preserves a same-name user record and edite
   const first = await runSeed();
   expect(first.stdout.match(/^Created:/gm)).toHaveLength(2);
   expect(first.stderr).toBe('');
-  const [commerce, mesh] = await Promise.all([commerceId, meshId].map((id) => Project.findById(id).lean()));
-  expect([commerce.components.length, commerce.dependencies.length, mesh.components.length, mesh.dependencies.length]).toEqual([12, 16, 8, 9]);
+  const [commerce, mesh] = await readAndVerifyDemos();
   for (const { createdAt, updatedAt } of [commerce, mesh, ...commerce.components, ...commerce.dependencies, ...mesh.components, ...mesh.dependencies]) {
     expect(Number.isFinite(createdAt.getTime()) && updatedAt >= createdAt).toBe(true);
   }
@@ -54,11 +84,21 @@ it('inserts complete graphs once and preserves a same-name user record and edite
   expect(await Project.findById(meshId).lean()).toEqual(mesh);
   expect(await Project.findById(manual.id).lean()).toEqual(manualBefore);
 
-  const app = createApp({ clientOrigin: 'http://127.0.0.1:5173', pingDatabase: async () => {} });
-  const { body } = await request(app).get(`/api/projects/${meshId}/analysis/cycles`).expect(200);
-  const namesById = new Map(mesh.components.map(({ name, _id }) => [String(_id), name]));
-  expect(body.data.cyclicComponentGroups.map((group) => group.map((id) => namesById.get(id))))
-    .toEqual([['Service A', 'Service B', 'Service C'], ['Service D', 'Service E']]);
+}, 15000);
+
+it('recreates only the deleted demo with the same graph identities and order', async () => {
+  await runSeed();
+  const [commerce, mesh] = await readAndVerifyDemos();
+  expect((await Project.deleteOne({ _id: commerceId })).deletedCount).toBe(1);
+  const { stdout } = await runSeed();
+  expect(stdout.trim().split(/\r?\n/)).toEqual([
+    `Created: Commerce Platform — Demo (${commerceId})`,
+    `Skipped: Service Mesh — Demo (${meshId})`,
+  ]);
+  const [recreated, retained] = await readAndVerifyDemos();
+  expect(withoutTimestamps(recreated)).toEqual(withoutTimestamps(commerce));
+  expect(retained).toEqual(mesh);
+  expect(await Project.countDocuments()).toBe(2);
 }, 15000);
 
 it('exits nonzero on a reserved ID collision and leaves existing data intact', async () => {
@@ -84,4 +124,6 @@ it('converges to one copy of each project when commands run concurrently', async
   expect(output.match(/^Created:/gm)).toHaveLength(2);
   expect(output.match(/^Skipped:/gm)).toHaveLength(2);
   expect(await Project.countDocuments()).toBe(2);
+  for (const id of reservedIds) expect(await Project.countDocuments({ _id: id })).toBe(1);
+  await readAndVerifyDemos();
 }, 15000);

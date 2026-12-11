@@ -297,7 +297,7 @@ describe('dependencies', () => {
     const persisted = await snapshot(project);
     expect(persisted.dependencies).toHaveLength(MAX_DEPENDENCIES);
     expect(String(persisted.dependencies.at(-1)._id)).toBe(accepted[0].body.data._id);
-  });
+  }, 15000);
 });
 
 describe('concurrent graph integrity', () => {

@@ -153,6 +153,13 @@ test('rejects the reproduced impact response with conflicting blast radius, crit
   assert.throws(() => readImpact(contradictory, fixtureGraph, 'C'), ArchitectureResponseError);
 });
 
+test('rejects an extra critical record for a valid but unaffected component', () => {
+  const isolated = { ...component('Isolated'), criticality: 'CRITICAL' };
+  const graph = indexGraph({ ...fixture, components: [...fixture.components, isolated] });
+  const valid = { ...chainReport, totalComponentCount: 4, blastRadiusPercentage: 2 / 3 * 100 };
+  assert.equal(readImpact(valid, graph, 'C'), valid);
+  assert.throws(() => readImpact({ ...valid, impactedCriticalComponents: [b, a, isolated] }, graph, 'C'), /Impact classification/);
+});
 for (const [reason, change] of [
   ['contradictory blast radius alone', { blastRadiusPercentage: 0 }],
   ['missing critical impacted components', { impactedCriticalComponents: [b] }],
