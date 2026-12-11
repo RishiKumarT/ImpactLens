@@ -129,6 +129,40 @@ describe('project API', () => {
     expect((await mongoose.connection.db.listCollections().toArray()).map(({ name }) => name)).toEqual(['projects']);
   });
 
+  it('cannot recreate a project or its graph when metadata update races with deletion', async () => {
+    for (const ordering of ['update first', 'delete first', 'concurrent']) {
+      const project = await seedGraphProject();
+      const url = `${root}/${project.id}`;
+      const update = () => api.patch(url).send({ name: 'Renamed' });
+      const remove = () => api.delete(url).expect(204);
+
+      if (ordering === 'update first') {
+        const { body } = await update().expect(200);
+        expect(body.data.name).toBe('Renamed');
+        expect(body.data.components).toHaveLength(2);
+        expect(body.data.dependencies).toHaveLength(1);
+        await remove();
+      } else if (ordering === 'delete first') {
+        await remove();
+      } else {
+        const [result] = await Promise.all([update(), remove()]);
+        expect([200, 404]).toContain(result.status);
+        if (result.status === 404) expect(result.body.error.code).toBe('PROJECT_NOT_FOUND');
+      }
+
+      await update().expect(404, { error: { code: 'PROJECT_NOT_FOUND', message: 'Project not found.' } });
+      expect(await Project.findById(project.id)).toBeNull();
+      expect(await Project.countDocuments()).toBe(0);
+      expect((await mongoose.connection.db.listCollections().toArray()).map(({ name }) => name)).toEqual(['projects']);
+    }
+  });
+
+  it('returns a safe 400 for a malformed URL parameter before validation', async () => {
+    await api.get(`${root}/%ZZ/components`).expect(400, {
+      error: { code: 'INVALID_URL_ENCODING', message: 'A URL parameter contains invalid encoding.' },
+    });
+  });
+
   it('handles malformed and oversized JSON and unmapped routes consistently', async () => {
     await api.post(root).type('json').send('{"name":').expect(400, {
       error: { code: 'INVALID_JSON', message: 'Request body must be valid JSON.' },
@@ -141,8 +175,11 @@ describe('project API', () => {
     });
   });
 
-  it('returns a generic error for an unexpected service failure', async () => {
-    const aggregate = vi.spyOn(Project, 'aggregate').mockRejectedValueOnce(new Error('Internal database details'));
+  it.each([
+    ['service failure', new Error('Internal database details')],
+    ['unrelated URIError', Object.assign(new URIError('Internal URI details'), { status: 400, statusCode: 400 })],
+  ])('returns a generic 500 for an unexpected %s', async (_label, error) => {
+    const aggregate = vi.spyOn(Project, 'aggregate').mockRejectedValueOnce(error);
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       await api.get(root).expect(500, {

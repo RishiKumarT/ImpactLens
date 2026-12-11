@@ -68,7 +68,36 @@ Copy the templates on the first run. Keep existing `.env` files when rerunning. 
 
 Project responses with a body wrap the result in `data`. Errors include an `error` object with a stable `code`, a `message` and validation `details` when applicable.
 
-Run these checks from the repository root. The server suite requires MongoDB on `127.0.0.1:27017` and writes only to a uniquely named test database that it removes afterward.
+### Components and dependencies
+
+The paths below are relative to `/api/projects/:projectId`.
+
+| Method and path | Result |
+| --- | --- |
+| `POST /components` | `201` with the created component. Send `name`, `type`, `criticality` and an optional `description`. |
+| `GET /components` | `200` with this project's components. |
+| `GET /components/:componentId` | `200` with a component from this project. |
+| `PATCH /components/:componentId` | `200` with the updated component. Send one or more metadata fields accepted at creation. |
+| `DELETE /components/:componentId` | `204`. Removes the component and all its incoming and outgoing dependencies. |
+| `POST /dependencies` | `201` with the created dependency. Send `sourceComponentId`, `targetComponentId` and an optional `description`. |
+| `GET /dependencies` | `200` with this project's directed dependencies. |
+| `DELETE /dependencies/:dependencyId` | `204` with an empty body. |
+
+Example component body for `POST /components`:
+
+```json
+{"name":"Orders API","type":"MICROSERVICE","criticality":"HIGH","description":"Receives checkout requests"}
+```
+
+Example dependency body for `POST /dependencies`. Replace both example ObjectIds with component IDs from the selected project. The source depends on the target.
+
+```json
+{"sourceComponentId":"507f1f77bcf86cd799439011","targetComponentId":"507f1f77bcf86cd799439012","description":"Reads inventory availability"}
+```
+
+The API accepts reverse edges and cycles. Invalid input and self-dependencies return `400`. Resources outside the selected project or missing resources return `404`. Duplicate directed pairs, graph capacity conflicts and guarded writes whose failure can no longer be classified return `409`. Each project supports up to 200 components and 2,000 dependencies. After a graph write conflict, refresh the project before retrying.
+
+Run these checks from the repository root. The server suite requires MongoDB on `127.0.0.1:27017`. Each integration suite uses a uniquely named test database and removes it afterward.
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:3000/api/health
@@ -78,4 +107,4 @@ npm --prefix client run build
 
 ## Development status and limitations
 
-M03 provides the project API and embedded graph schemas. The React client currently shows connection status. Graph editing, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use.
+M04 provides project, component and dependency management through the API. The React client currently shows connection status. Graph editing in the client, graph analysis and the final demonstration are planned. The assessment MVP is scoped for local single-user use.

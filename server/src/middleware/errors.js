@@ -12,6 +12,14 @@ export function handleError(error, _request, response, next) {
     return response.status(status).json({ error: { code, message, details } });
   }
 
+  // The Express router sets both status fields and replaces the message when parameter decoding fails.
+  if (error instanceof URIError && error.status === 400 && error.statusCode === 400
+    && error.message.startsWith('Failed to decode param ')) {
+    return response.status(400).json({
+      error: { code: 'INVALID_URL_ENCODING', message: 'A URL parameter contains invalid encoding.' },
+    });
+  }
+
   if (error.type === 'entity.parse.failed') {
     return response.status(400).json({
       error: { code: 'INVALID_JSON', message: 'Request body must be valid JSON.' },

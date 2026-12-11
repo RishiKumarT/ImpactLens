@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH } from '../domain/constants.js';
+import { descriptionField, nameField, objectIdField } from './fields.js';
 
 export const createProjectBody = z.strictObject({
-  name: z.string().trim().min(1).max(MAX_NAME_LENGTH),
-  description: z.string().trim().max(MAX_DESCRIPTION_LENGTH).optional(),
+  name: nameField,
+  description: descriptionField,
 });
 
 export const updateProjectBody = createProjectBody.partial().refine(
@@ -12,8 +12,5 @@ export const updateProjectBody = createProjectBody.partial().refine(
 );
 
 export const projectParams = z.strictObject({
-  projectId: z.string().refine(
-    (value) => value.length === 24 && !/[^0-9a-f]/i.test(value),
-    'Expected a MongoDB ObjectId.',
-  ),
+  projectId: objectIdField,
 });

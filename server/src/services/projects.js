@@ -1,7 +1,7 @@
 import { AppError } from '../errors/app-error.js';
 import { Project } from '../models/project.js';
 
-function requireProject(project) {
+export function requireProject(project) {
   if (!project) throw new AppError(404, 'PROJECT_NOT_FOUND', 'Project not found.');
   return project;
 }
